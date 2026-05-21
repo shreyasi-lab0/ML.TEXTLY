@@ -1,14 +1,16 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import uuid
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
+from typing import List, Optional
 from datetime import datetime, timezone
+
+from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 
 ROOT_DIR = Path(__file__).parent
@@ -19,54 +21,123 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
 
-# Create a router with the /api prefix
+app = FastAPI(title="Synapse — Pro Text Summarizer")
 api_router = APIRouter(prefix="/api")
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# ---------- Models ----------
+class SummarizeRequest(BaseModel):
+    text: str = Field(..., min_length=20, max_length=20000)
+    length: str = Field(default="medium")  # short | medium | long
+    style: str = Field(default="paragraph")  # paragraph | bullets | takeaways
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
+class SummarizeResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    summary: str
+    original_word_count: int
+    summary_word_count: int
+    reading_time_min: float
+    created_at: datetime
+
+
+def _word_count(s: str) -> int:
+    return len([w for w in s.strip().split() if w])
+
+
+def _build_prompt(length: str, style: str) -> str:
+    length_map = {
+        "short": "Produce a very concise summary in 2-3 sentences (max 60 words).",
+        "medium": "Produce a balanced summary in 4-6 sentences (around 120 words).",
+        "long": "Produce a thorough summary capturing all key arguments (around 250 words).",
+    }
+    style_map = {
+        "paragraph": "Write the output as clean flowing prose paragraphs.",
+        "bullets": "Write the output as a clean bulleted list (use '- ' for bullets).",
+        "takeaways": "Write the output as 'Key Takeaways:' followed by 4-6 numbered, punchy insights.",
+    }
+    return (
+        "You are Synapse, a professional AI text summarizer. "
+        "Summarize the user's text accurately, preserving the original meaning and tone. "
+        + length_map.get(length, length_map["medium"]) + " "
+        + style_map.get(style, style_map["paragraph"]) +
+        " Do not add commentary, disclaimers, or preambles. Output ONLY the summary."
+    )
+
+
+# ---------- Routes ----------
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Synapse Summarizer API", "status": "online"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.post("/summarize", response_model=SummarizeResponse)
+async def summarize(req: SummarizeRequest):
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(status_code=500, detail="LLM key not configured")
 
-# Include the router in the main app
+    session_id = str(uuid.uuid4())
+    system_message = _build_prompt(req.length, req.style)
+
+    try:
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=session_id,
+            system_message=system_message,
+        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+
+        user_msg = UserMessage(text=req.text)
+        summary_text = await chat.send_message(user_msg)
+        summary_text = (summary_text or "").strip()
+        if not summary_text:
+            raise HTTPException(status_code=502, detail="Empty response from LLM")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("LLM summarization failed")
+        raise HTTPException(status_code=502, detail=f"Summarization failed: {str(e)}")
+
+    s_words = _word_count(summary_text)
+    o_words = _word_count(req.text)
+    reading_time = round(s_words / 200.0, 2) if s_words else 0.0
+
+    record_id = str(uuid.uuid4())
+    created_at = datetime.now(timezone.utc)
+
+    doc = {
+        "id": record_id,
+        "summary": summary_text,
+        "original_word_count": o_words,
+        "summary_word_count": s_words,
+        "reading_time_min": reading_time,
+        "length": req.length,
+        "style": req.style,
+        "created_at": created_at.isoformat(),
+    }
+    try:
+        await db.summaries.insert_one(doc)
+    except Exception:
+        logger.exception("Failed to persist summary; returning result anyway")
+
+    return SummarizeResponse(
+        id=record_id,
+        summary=summary_text,
+        original_word_count=o_words,
+        summary_word_count=s_words,
+        reading_time_min=reading_time,
+        created_at=created_at,
+    )
+
+
+@api_router.get("/stats")
+async def stats():
+    count = await db.summaries.count_documents({})
+    return {"total_summaries": count}
+
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,12 +148,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
