@@ -1,12 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { Brain, Menu, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 const NAV = [
-  { label: "Tool", href: "#summarize" },
+  { label: "Summarize", href: "#summarize" },
   { label: "Features", href: "#features" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "Reviews", href: "#reviews" },
 ];
 
 const Header = () => {
@@ -29,17 +26,13 @@ const Header = () => {
       }`}
     >
       <div className="max-w-7xl mx-auto px-6 sm:px-8 flex items-center justify-between">
-        <a
-          href="#top"
-          className="flex items-center gap-2.5 group"
-          data-testid="logo-link"
-        >
+        <a href="#top" className="flex items-center gap-2.5 group" data-testid="logo-link">
           <span className="relative inline-flex w-9 h-9 items-center justify-center rounded-lg bg-[#FFB800]/10 border border-[#FFB800]/30">
             <Brain className="w-5 h-5 text-[#FFB800]" />
             <span className="absolute inset-0 rounded-lg amber-glow opacity-0 group-hover:opacity-100 transition-opacity" />
           </span>
           <span className="font-display text-xl font-bold tracking-tight text-white">
-            Synapse<span className="text-[#FFB800]">.</span>
+            Textly<span className="text-[#FFB800]">.</span>
           </span>
         </a>
 
@@ -54,24 +47,13 @@ const Header = () => {
               {n.label}
             </a>
           ))}
+          <span
+            data-testid="header-free-badge"
+            className="text-[10px] uppercase tracking-widest font-semibold text-[#FFB800] border border-[#FFB800]/40 rounded-full px-3 py-1"
+          >
+            100% Free
+          </span>
         </nav>
-
-        <div className="hidden md:flex items-center gap-3">
-          <a
-            href="#summarize"
-            className="text-sm font-medium text-zinc-300 hover:text-white px-3 py-2 transition-colors"
-            data-testid="header-signin"
-          >
-            Sign in
-          </a>
-          <Button
-            asChild
-            data-testid="header-get-pro"
-            className="bg-[#FFB800] hover:bg-[#F5A623] text-black font-semibold rounded-lg px-5 py-5 shadow-[0_0_20px_rgba(255,184,0,0.35)] hover:shadow-[0_0_30px_rgba(255,184,0,0.6)] transition-all"
-          >
-            <a href="#pricing">Get Pro</a>
-          </Button>
-        </div>
 
         <button
           data-testid="mobile-menu-toggle"
@@ -99,14 +81,6 @@ const Header = () => {
               {n.label}
             </a>
           ))}
-          <a
-            href="#pricing"
-            onClick={() => setOpen(false)}
-            data-testid="mobile-get-pro"
-            className="mt-2 text-center bg-[#FFB800] text-black font-semibold py-3 rounded-lg"
-          >
-            Get Pro
-          </a>
         </div>
       )}
     </header>

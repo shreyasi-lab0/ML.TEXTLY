@@ -2,9 +2,12 @@ import React, { useEffect, useRef } from "react";
 import * as THREE from "three";
 
 /**
- * Vanilla Three.js gaming-style background.
- * Avoids @react-three/fiber JSX primitives entirely so dev-tool attribute
- * injectors (like visual-edits) can't break the reconciler.
+ * Premium, restrained 3D backdrop for Textly.
+ * - Soft starfield
+ * - One slow wireframe icosahedron (amber)
+ * - Subtle orbiting cyan ring
+ * - Pointer parallax for depth
+ * Uses vanilla three.js to avoid R3F + visual-edits attribute clashes.
  */
 const Background3D = () => {
   const mountRef = useRef(null);
@@ -13,14 +16,15 @@ const Background3D = () => {
     const mount = mountRef.current;
     if (!mount) return;
 
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const w0 = window.innerWidth;
+    const h0 = window.innerHeight;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x050505);
+    scene.fog = new THREE.FogExp2(0x050505, 0.025);
 
-    const camera = new THREE.PerspectiveCamera(65, width / height, 0.1, 200);
-    camera.position.set(0, 0, 6);
+    const camera = new THREE.PerspectiveCamera(60, w0 / h0, 0.1, 200);
+    camera.position.set(0, 0, 8);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -28,40 +32,40 @@ const Background3D = () => {
       powerPreference: "high-performance",
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-    renderer.setSize(width, height);
+    renderer.setSize(w0, h0);
     mount.appendChild(renderer.domElement);
 
     // Lights
-    scene.add(new THREE.AmbientLight(0xffffff, 0.4));
-    const amber = new THREE.PointLight(0xffb800, 1.5, 80);
-    amber.position.set(5, 5, 5);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    const amber = new THREE.PointLight(0xffb800, 1.4, 80);
+    amber.position.set(6, 4, 6);
     scene.add(amber);
-    const cyan = new THREE.PointLight(0x00f0ff, 0.9, 80);
-    cyan.position.set(-5, -3, -2);
+    const cyan = new THREE.PointLight(0x00f0ff, 0.7, 80);
+    cyan.position.set(-6, -3, -2);
     scene.add(cyan);
 
     // Starfield
+    const starCount = 1800;
     const starGeo = new THREE.BufferGeometry();
-    const starCount = 2500;
     const positions = new Float32Array(starCount * 3);
+    const speeds = new Float32Array(starCount);
     for (let i = 0; i < starCount; i++) {
-      const r = 30 + Math.random() * 30;
+      const r = 18 + Math.random() * 40;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
       positions[i * 3 + 2] = r * Math.cos(phi);
+      speeds[i] = 0.4 + Math.random() * 0.8;
     }
-    starGeo.setAttribute(
-      "position",
-      new THREE.BufferAttribute(positions, 3)
-    );
+    starGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const starMat = new THREE.PointsMaterial({
       color: 0xffffff,
-      size: 0.08,
+      size: 0.06,
       sizeAttenuation: true,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.7,
+      depthWrite: false,
     });
     const stars = new THREE.Points(starGeo, starMat);
     scene.add(stars);
@@ -72,44 +76,72 @@ const Background3D = () => {
       color: 0xffb800,
       wireframe: true,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.5,
       emissive: 0xffb800,
-      emissiveIntensity: 0.4,
+      emissiveIntensity: 0.35,
     });
     const ico = new THREE.Mesh(icoGeo, icoMat);
-    ico.position.set(3.4, 0.4, -2);
+    ico.position.set(4.2, 0.6, -3);
     scene.add(ico);
 
-    // Cyan torus ring
-    const torusGeo = new THREE.TorusGeometry(2.8, 0.03, 14, 90);
+    // Inner solid (subtle) — gives the ico a glow core
+    const coreGeo = new THREE.IcosahedronGeometry(2.05, 0);
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xffb800,
+      transparent: true,
+      opacity: 0.04,
+    });
+    const core = new THREE.Mesh(coreGeo, coreMat);
+    core.position.copy(ico.position);
+    scene.add(core);
+
+    // Cyan orbital ring (very thin)
+    const ringGroup = new THREE.Group();
+    ringGroup.position.set(-4.4, -0.8, -4);
+    const torusGeo = new THREE.TorusGeometry(2.8, 0.018, 16, 120);
     const torusMat = new THREE.MeshStandardMaterial({
       color: 0x00f0ff,
       wireframe: true,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.4,
       emissive: 0x00f0ff,
-      emissiveIntensity: 0.5,
+      emissiveIntensity: 0.4,
     });
     const torus = new THREE.Mesh(torusGeo, torusMat);
-    torus.position.set(-3.4, -0.8, -3);
     torus.rotation.set(0.6, 0.4, 0);
-    scene.add(torus);
+    ringGroup.add(torus);
+    scene.add(ringGroup);
+
+    // Pointer parallax
+    const pointer = { x: 0, y: 0 };
+    const onPointer = (e) => {
+      pointer.x = (e.clientX / window.innerWidth - 0.5) * 2;
+      pointer.y = (e.clientY / window.innerHeight - 0.5) * 2;
+    };
+    window.addEventListener("pointermove", onPointer);
 
     // Animate
     const clock = new THREE.Clock();
     let frameId;
     const tick = () => {
-      const dt = clock.getDelta();
+      const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
 
       ico.rotation.x += dt * 0.08;
-      ico.rotation.y += dt * 0.06;
-      ico.position.y = 0.4 + Math.sin(t * 0.3) * 0.18;
+      ico.rotation.y += dt * 0.05;
+      ico.position.y = 0.6 + Math.sin(t * 0.35) * 0.18;
+      core.rotation.copy(ico.rotation);
+      core.position.copy(ico.position);
 
-      torus.rotation.x += dt * 0.1;
-      torus.rotation.z -= dt * 0.05;
+      ringGroup.rotation.y += dt * 0.06;
+      torus.rotation.x += dt * 0.09;
 
       stars.rotation.y += dt * 0.01;
+
+      // Parallax
+      camera.position.x += (pointer.x * 0.6 - camera.position.x) * 0.04;
+      camera.position.y += (-pointer.y * 0.4 - camera.position.y) * 0.04;
+      camera.lookAt(0, 0, 0);
 
       renderer.render(scene, camera);
       frameId = requestAnimationFrame(tick);
@@ -128,13 +160,9 @@ const Background3D = () => {
     return () => {
       cancelAnimationFrame(frameId);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointermove", onPointer);
+      [starGeo, starMat, icoGeo, icoMat, coreGeo, coreMat, torusGeo, torusMat].forEach((d) => d.dispose && d.dispose());
       renderer.dispose();
-      starGeo.dispose();
-      starMat.dispose();
-      icoGeo.dispose();
-      icoMat.dispose();
-      torusGeo.dispose();
-      torusMat.dispose();
       if (renderer.domElement.parentNode === mount) {
         mount.removeChild(renderer.domElement);
       }

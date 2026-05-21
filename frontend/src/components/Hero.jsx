@@ -14,7 +14,7 @@ const Hero = () => {
       >
         <Sparkles className="w-3.5 h-3.5 text-[#FFB800]" />
         <span className="text-xs font-medium tracking-wider uppercase text-zinc-300">
-          Powered by Claude Sonnet 4.5
+          Free · Powered by Claude Sonnet 4.5
         </span>
       </div>
 
@@ -32,8 +32,9 @@ const Hero = () => {
         className="mt-6 text-lg sm:text-xl text-zinc-400 max-w-2xl mx-auto leading-relaxed animate-float-up"
         style={{ animationDelay: "0.25s", animationFillMode: "both" }}
       >
-        Synapse is a precision-engineered AI summarizer for analysts, students
-        and operators who refuse to read the same page twice.
+        Textly summarizes text, URLs and documents with adjustable length, style
+        and tone. Built for analysts, students and operators who refuse to read
+        the same page twice.
       </p>
 
       <div
@@ -41,7 +42,7 @@ const Hero = () => {
         style={{ animationDelay: "0.4s", animationFillMode: "both" }}
       >
         <span className="w-8 h-px bg-zinc-700" />
-        Try it below — no signup required
+        100% Free · No signup required
         <span className="w-8 h-px bg-zinc-700" />
       </div>
 

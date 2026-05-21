@@ -1,14 +1,19 @@
-from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Form
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
+import io
 import logging
 import uuid
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List, Optional
 from datetime import datetime, timezone
+
+import requests
+from bs4 import BeautifulSoup
+from pypdf import PdfReader
+from docx import Document as DocxDocument
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
@@ -16,22 +21,29 @@ from emergentintegrations.llm.chat import LlmChat, UserMessage
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
 EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
 
-app = FastAPI(title="Synapse — Pro Text Summarizer")
+app = FastAPI(title="Textly — AI Text Summarizer")
 api_router = APIRouter(prefix="/api")
 
 
 # ---------- Models ----------
 class SummarizeRequest(BaseModel):
-    text: str = Field(..., min_length=20, max_length=20000)
-    length: str = Field(default="medium")  # short | medium | long
-    style: str = Field(default="paragraph")  # paragraph | bullets | takeaways
+    text: str = Field(..., min_length=20)
+    min_words: int = Field(default=100)        # 100 | 200 | 300 | 400
+    style: str = Field(default="paragraph")    # paragraph | bullets | takeaways
+    tone: str = Field(default="professional")  # professional | casual | academic | simple | persuasive
+
+
+class SummarizeUrlRequest(BaseModel):
+    url: str
+    min_words: int = Field(default=100)
+    style: str = Field(default="paragraph")
+    tone: str = Field(default="professional")
 
 
 class SummarizeResponse(BaseModel):
@@ -41,95 +53,172 @@ class SummarizeResponse(BaseModel):
     original_word_count: int
     summary_word_count: int
     reading_time_min: float
+    source: str  # "text" | "url" | "file"
     created_at: datetime
 
 
+# ---------- Helpers ----------
 def _word_count(s: str) -> int:
     return len([w for w in s.strip().split() if w])
 
 
-def _build_prompt(length: str, style: str) -> str:
-    length_map = {
-        "short": "Produce a very concise summary in 2-3 sentences (max 60 words).",
-        "medium": "Produce a balanced summary in 4-6 sentences (around 120 words).",
-        "long": "Produce a thorough summary capturing all key arguments (around 250 words).",
+def _build_system_prompt(min_words: int, style: str, tone: str) -> str:
+    bands = {
+        100: "Write a summary of MORE THAN 100 words (target 100–180 words).",
+        200: "Write a summary of MORE THAN 200 words (target 200–300 words).",
+        300: "Write a summary of MORE THAN 300 words (target 300–420 words).",
+        400: "Write a summary of MORE THAN 400 words (target 400–550 words).",
     }
+    length_instr = bands.get(int(min_words), bands[100])
+
     style_map = {
-        "paragraph": "Write the output as clean flowing prose paragraphs.",
-        "bullets": "Write the output as a clean bulleted list (use '- ' for bullets).",
-        "takeaways": "Write the output as 'Key Takeaways:' followed by 4-6 numbered, punchy insights.",
+        "paragraph": "Format as clean flowing prose paragraphs.",
+        "bullets": "Format as a clean bulleted list (use '- ' for each bullet).",
+        "takeaways": "Format as 'Key Takeaways:' followed by 5–8 numbered, punchy insights.",
     }
+    tone_map = {
+        "professional": "Use a polished, business-ready professional tone.",
+        "casual": "Use a friendly, conversational casual tone (still accurate).",
+        "academic": "Use a formal academic tone with precise terminology.",
+        "simple": "Use simple plain English suitable for a general audience (avoid jargon).",
+        "persuasive": "Use a persuasive, confident tone that emphasizes impact and importance.",
+    }
+
     return (
-        "You are Synapse, a professional AI text summarizer. "
-        "Summarize the user's text accurately, preserving the original meaning and tone. "
-        + length_map.get(length, length_map["medium"]) + " "
-        + style_map.get(style, style_map["paragraph"]) +
-        " Do not add commentary, disclaimers, or preambles. Output ONLY the summary."
+        "You are Textly, a precision AI text summarizer. Summarize the user's text accurately, "
+        "preserving original meaning and key facts. " + length_instr + " "
+        + style_map.get(style, style_map["paragraph"]) + " "
+        + tone_map.get(tone, tone_map["professional"]) +
+        " Do not add preambles, meta-commentary, or disclaimers. Output ONLY the summary."
     )
 
 
-# ---------- Routes ----------
-@api_router.get("/")
-async def root():
-    return {"message": "Synapse Summarizer API", "status": "online"}
-
-
-@api_router.post("/summarize", response_model=SummarizeResponse)
-async def summarize(req: SummarizeRequest):
+async def _run_llm(system_prompt: str, user_text: str) -> str:
     if not EMERGENT_LLM_KEY:
         raise HTTPException(status_code=500, detail="LLM key not configured")
+    chat = LlmChat(
+        api_key=EMERGENT_LLM_KEY,
+        session_id=str(uuid.uuid4()),
+        system_message=system_prompt,
+    ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+    out = await chat.send_message(UserMessage(text=user_text))
+    out = (out or "").strip()
+    if not out:
+        raise HTTPException(status_code=502, detail="Empty response from LLM")
+    return out
 
-    session_id = str(uuid.uuid4())
-    system_message = _build_prompt(req.length, req.style)
 
-    try:
-        chat = LlmChat(
-            api_key=EMERGENT_LLM_KEY,
-            session_id=session_id,
-            system_message=system_message,
-        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
-
-        user_msg = UserMessage(text=req.text)
-        summary_text = await chat.send_message(user_msg)
-        summary_text = (summary_text or "").strip()
-        if not summary_text:
-            raise HTTPException(status_code=502, detail="Empty response from LLM")
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception("LLM summarization failed")
-        raise HTTPException(status_code=502, detail=f"Summarization failed: {str(e)}")
-
-    s_words = _word_count(summary_text)
-    o_words = _word_count(req.text)
+async def _persist(summary: str, src_text: str, source: str, meta: dict) -> SummarizeResponse:
+    s_words = _word_count(summary)
+    o_words = _word_count(src_text)
     reading_time = round(s_words / 200.0, 2) if s_words else 0.0
-
     record_id = str(uuid.uuid4())
     created_at = datetime.now(timezone.utc)
-
     doc = {
         "id": record_id,
-        "summary": summary_text,
+        "summary": summary,
         "original_word_count": o_words,
         "summary_word_count": s_words,
         "reading_time_min": reading_time,
-        "length": req.length,
-        "style": req.style,
+        "source": source,
         "created_at": created_at.isoformat(),
+        **meta,
     }
     try:
         await db.summaries.insert_one(doc)
     except Exception:
         logger.exception("Failed to persist summary; returning result anyway")
-
     return SummarizeResponse(
-        id=record_id,
-        summary=summary_text,
-        original_word_count=o_words,
-        summary_word_count=s_words,
-        reading_time_min=reading_time,
-        created_at=created_at,
+        id=record_id, summary=summary,
+        original_word_count=o_words, summary_word_count=s_words,
+        reading_time_min=reading_time, source=source, created_at=created_at,
     )
+
+
+def _extract_text_from_url(url: str) -> str:
+    if not (url.startswith("http://") or url.startswith("https://")):
+        raise HTTPException(status_code=400, detail="URL must start with http(s)://")
+    try:
+        resp = requests.get(
+            url,
+            timeout=20,
+            headers={"User-Agent": "Mozilla/5.0 TextlyBot/1.0"},
+        )
+        resp.raise_for_status()
+    except requests.RequestException as e:
+        raise HTTPException(status_code=400, detail=f"Could not fetch URL: {str(e)}")
+
+    soup = BeautifulSoup(resp.text, "lxml")
+    for tag in soup(["script", "style", "noscript", "header", "footer", "nav", "aside", "form"]):
+        tag.decompose()
+    article = soup.find("article")
+    container = article or soup.find("main") or soup.body or soup
+    text = container.get_text(separator="\n")
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    cleaned = "\n".join(lines)
+    if _word_count(cleaned) < 30:
+        raise HTTPException(status_code=400, detail="Not enough readable text at this URL.")
+    return cleaned
+
+
+def _extract_text_from_file(filename: str, data: bytes) -> str:
+    ext = (filename or "").lower().rsplit(".", 1)[-1]
+    try:
+        if ext == "txt":
+            return data.decode("utf-8", errors="ignore")
+        if ext == "pdf":
+            reader = PdfReader(io.BytesIO(data))
+            parts = [p.extract_text() or "" for p in reader.pages]
+            return "\n\n".join(parts)
+        if ext in ("docx",):
+            doc = DocxDocument(io.BytesIO(data))
+            return "\n".join(p.text for p in doc.paragraphs if p.text)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Could not parse {ext.upper()} file: {str(e)}")
+    raise HTTPException(status_code=400, detail=f"Unsupported file type: .{ext}")
+
+
+# ---------- Routes ----------
+@api_router.get("/")
+async def root():
+    return {"message": "Textly Summarizer API", "status": "online"}
+
+
+@api_router.post("/summarize", response_model=SummarizeResponse)
+async def summarize(req: SummarizeRequest):
+    prompt = _build_system_prompt(req.min_words, req.style, req.tone)
+    summary = await _run_llm(prompt, req.text)
+    return await _persist(summary, req.text, "text", {
+        "min_words": req.min_words, "style": req.style, "tone": req.tone,
+    })
+
+
+@api_router.post("/summarize-url", response_model=SummarizeResponse)
+async def summarize_url(req: SummarizeUrlRequest):
+    text = _extract_text_from_url(req.url)
+    prompt = _build_system_prompt(req.min_words, req.style, req.tone)
+    summary = await _run_llm(prompt, text)
+    return await _persist(summary, text, "url", {
+        "url": req.url, "min_words": req.min_words, "style": req.style, "tone": req.tone,
+    })
+
+
+@api_router.post("/summarize-file", response_model=SummarizeResponse)
+async def summarize_file(
+    file: UploadFile = File(...),
+    min_words: int = Form(100),
+    style: str = Form("paragraph"),
+    tone: str = Form("professional"),
+):
+    data = await file.read()
+    text = _extract_text_from_file(file.filename or "upload", data)
+    if _word_count(text) < 20:
+        raise HTTPException(status_code=400, detail="File contains too little readable text.")
+    prompt = _build_system_prompt(min_words, style, tone)
+    summary = await _run_llm(prompt, text)
+    return await _persist(summary, text, "file", {
+        "filename": file.filename, "min_words": min_words, "style": style, "tone": tone,
+    })
 
 
 @api_router.get("/stats")

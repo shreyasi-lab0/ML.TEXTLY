@@ -1,0 +1,35 @@
+{
+  "summary": "Full backend + frontend regression for Textly revamp. Backend pytest suite (9/9 passing) exercises root, /api/summarize text variants, validation 422, /api/summarize-url valid + invalid scheme, /api/summarize-file txt + unsupported ext, /api/stats. Frontend verified end-to-end: landing loads, title now 'Textly — AI Text Summarizer' (after restart), no Synapse/Pricing/Testimonials/Reviews anywhere, header logo 'Textly.' + nav (Summarize, Features) + 100% Free badge, Emergent badge computed display:none, 3D background canvas mounted, mode/length/style/tone segmented controls all wired (testids present), Text-mode load-sample → summarize → output → copy/download/reset works against live LLM, URL mode enables button on valid URL, File dropzone renders with accept='.pdf,.docx,.txt', Features section shows 8 cards.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_textly_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "INFO: public/index.html title was correct on disk but CRA dev server kept serving the old title 'Emergent | Fullstack App' until frontend was restarted. Title only persists for end-users after a fresh build/restart — keep this in mind for future public/ asset edits (CRA hot-reload does not pick up public/index.html). No code change required."
+  ],
+  "critical_code_review_comments": [
+    "public/index.html has trailing junk after final </html> ('dy>\\n</html>' at lines 159-161). Cosmetic but should be cleaned up.",
+    "/app/backend/server.py uses logger before it's defined inside _persist's except block (logger is configured at line 244 but referenced at line 130). Works because module load order eventually wires it, but moving logging.basicConfig + logger above first usage would be cleaner.",
+    "_extract_text_from_url uses requests (sync) inside an async endpoint — for high concurrency consider httpx.AsyncClient. Acceptable for current scale.",
+    "File upload endpoint has no max size guard ('no size limit' in UI copy). Add server-side cap (e.g., 10 MB) to prevent abuse since site is public and free.",
+    "Mongo write failure inside _persist is swallowed silently and the API still returns success. Acceptable but log level should be ERROR and the response should include a flag like 'persisted: false' for observability."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_textly_api.py (new)"
+  ],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100% on listed acceptance criteria"},
+  "seed_data_creation": "Each test run persists ~5 summary docs in MongoDB via the /api/summarize* endpoints. Cleanup not implemented; total_summaries count grows monotonically (this is also the stats endpoint's expected behaviour).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend tests live at /app/backend/tests/test_textly_api.py and take ~37s due to live LLM calls. Frontend restart is required after editing /app/frontend/public/index.html (CRA does NOT hot-reload it). LLM call latency: typical 8-15s; use timeouts ≥ 90s for any UI assertion that waits on summarize-output.",
+  "rca of the issue": "Title mismatch RCA: /app/frontend/public/index.html had the correct '<title>Textly — AI Text Summarizer</title>' on disk (mtime 2026-05-21 19:29), but the running CRA dev server (uptime 48m) had cached the older index.html (title 'Emergent | Fullstack App') from before the revamp. CRA's HtmlWebpackPlugin only reads public/index.html at server startup; file watcher does not invalidate it. Mitigation: `sudo supervisorctl restart frontend` — verified served HTML now has correct title."
+}

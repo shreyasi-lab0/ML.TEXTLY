@@ -3,41 +3,53 @@ import {
   Zap,
   Shield,
   Sliders,
+  Link2,
+  FileUp,
+  Palette,
+  Languages,
   FileSearch,
-  Globe2,
-  Layers,
 } from "lucide-react";
 
 const FEATURES = [
   {
-    icon: Zap,
-    title: "Sub-second synthesis",
-    desc: "Powered by Claude Sonnet 4.5. Compress 5,000-word articles into precise summaries in under 3 seconds.",
-  },
-  {
     icon: Sliders,
-    title: "Granular control",
-    desc: "Choose length (short / medium / long) and style (paragraph, bullets, key takeaways). Tuned for the audience you’re writing for.",
+    title: "Word-range control",
+    desc: "Choose a minimum word count — >100, >200, >300 or >400 — and Textly hits the target precisely.",
   },
   {
-    icon: Shield,
-    title: "Enterprise privacy",
-    desc: "Your text never trains a model. Encrypted in transit, scrubbed at rest. SOC 2-ready architecture from day one.",
+    icon: Palette,
+    title: "5 tone presets",
+    desc: "Professional, Casual, Academic, Simple, Persuasive. One click changes the voice of the entire summary.",
+  },
+  {
+    icon: Link2,
+    title: "Summarize any URL",
+    desc: "Paste a link — Textly fetches the page, extracts the article body and condenses it for you.",
+  },
+  {
+    icon: FileUp,
+    title: "Upload PDF, DOCX, TXT",
+    desc: "Drop a research paper, a contract, or a transcript. No size limit. Textly extracts and summarizes.",
+  },
+  {
+    icon: Zap,
+    title: "Claude Sonnet 4.5",
+    desc: "Powered by Anthropic's frontier model for source-faithful summaries with no hallucinated facts.",
   },
   {
     icon: FileSearch,
-    title: "Source-faithful",
-    desc: "Optimized prompts that preserve original meaning, tone and nuance — no hallucinated facts, no added commentary.",
+    title: "Multiple output styles",
+    desc: "Paragraph, bullet list, or numbered key takeaways — formatted for the exact context you need.",
   },
   {
-    icon: Globe2,
-    title: "100+ languages",
-    desc: "Summarize across borders. Input English, get a French summary — or vice versa — without losing the plot.",
+    icon: Languages,
+    title: "Works across languages",
+    desc: "Summarize content in 100+ languages without losing nuance, register or meaning.",
   },
   {
-    icon: Layers,
-    title: "Built to scale",
-    desc: "Generous API limits, async batching for Pro users, and SLA-backed throughput for enterprise teams.",
+    icon: Shield,
+    title: "Privacy by default",
+    desc: "Your text isn't used to train any model. No tracking, no account walls. Just summaries.",
   },
 ];
 
@@ -56,22 +68,22 @@ const Features = () => {
           Engineered for serious workflows.
         </h2>
         <p className="mt-4 text-zinc-400 text-base leading-relaxed">
-          Built with the obsession that legal teams, research labs, and product
-          ops actually deserve. No fluff, no purple glitter — just signal.
+          A precision toolkit built for the way professionals actually read —
+          fast, faithful and configurable down to the tone.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
         {FEATURES.map((f, idx) => (
           <div
             key={f.title}
             data-testid={`feature-card-${idx}`}
-            className="group glass rounded-2xl p-7 hover:border-[#FFB800]/30 transition-all duration-500 hover:-translate-y-1"
+            className="group glass rounded-2xl p-6 hover:border-[#FFB800]/30 transition-all duration-500 hover:-translate-y-1"
           >
-            <div className="w-11 h-11 rounded-xl bg-[#FFB800]/10 border border-[#FFB800]/25 flex items-center justify-center mb-5 group-hover:bg-[#FFB800]/20 transition-colors">
-              <f.icon className="w-5 h-5 text-[#FFB800]" />
+            <div className="w-10 h-10 rounded-xl bg-[#FFB800]/10 border border-[#FFB800]/25 flex items-center justify-center mb-5 group-hover:bg-[#FFB800]/20 transition-colors">
+              <f.icon className="w-4 h-4 text-[#FFB800]" />
             </div>
-            <h3 className="font-display text-lg font-semibold text-white mb-2">
+            <h3 className="font-display text-base font-semibold text-white mb-2">
               {f.title}
             </h3>
             <p className="text-sm text-zinc-400 leading-relaxed">{f.desc}</p>

@@ -4,8 +4,6 @@ import Header from "@/components/Header";
 import Hero from "@/components/Hero";
 import SummarizerTool from "@/components/SummarizerTool";
 import Features from "@/components/Features";
-import Pricing from "@/components/Pricing";
-import Testimonials from "@/components/Testimonials";
 import Footer from "@/components/Footer";
 
 const Landing = () => {
@@ -20,8 +18,6 @@ const Landing = () => {
         <Hero />
         <SummarizerTool />
         <Features />
-        <Pricing />
-        <Testimonials />
         <Footer />
       </main>
     </div>
