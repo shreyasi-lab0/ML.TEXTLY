@@ -1,0 +1,84 @@
+{
+  "theme": "dark",
+  "archetype": "7 (Electric & Neon) combined with 5 (Jewel & Luxury) for a High-End Professional Gaming vibe",
+  "design_philosophy": "A clean, gentle yet highly professional dark mode aesthetic with gaming undertones. The UI must feel expensive, immersive, and ready for SaaS acquisition. Uses deep void blacks, subtle glassmorphism, and slow-moving 3D elements to create depth without overwhelming the text summarizer tool.",
+  "colors": {
+    "background": "#050505",
+    "foreground": "#F8F9FA",
+    "primary": "#FFB800",
+    "primary_foreground": "#050505",
+    "secondary": "#121215",
+    "secondary_foreground": "#E4E4E7",
+    "accent": "#00F0FF",
+    "muted": "#1A1A1E",
+    "muted_foreground": "#A1A1AA",
+    "card": "rgba(18, 18, 21, 0.6)",
+    "border": "rgba(255, 255, 255, 0.08)"
+  },
+  "typography": {
+    "heading_font": "Outfit, sans-serif",
+    "body_font": "Manrope, sans-serif",
+    "heading_styles": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white",
+      "h2": "text-3xl sm:text-4xl font-semibold tracking-tight text-white",
+      "h3": "text-xl sm:text-2xl font-medium tracking-tight text-white"
+    },
+    "body_styles": {
+      "base": "text-base text-zinc-400 leading-relaxed",
+      "small": "text-sm text-zinc-500 uppercase tracking-widest",
+      "label": "text-sm font-medium text-zinc-300"
+    }
+  },
+  "spacing_and_layout": {
+    "container": "max-w-7xl mx-auto px-6 sm:px-8 lg:px-12",
+    "section": "py-24 sm:py-32",
+    "grid_bento": "grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8",
+    "card_padding": "p-8 sm:p-10",
+    "hero_layout": "relative min-h-[90vh] flex flex-col items-center justify-center pt-32 pb-20 text-center"
+  },
+  "surfaces_and_borders": {
+    "glassmorphism": "bg-white/5 backdrop-blur-2xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.4)]",
+    "card_solid": "bg-[#121215] border border-white/10 shadow-lg rounded-2xl",
+    "input_field": "bg-black/50 border border-white/10 text-white placeholder:text-zinc-600 focus:ring-1 focus:ring-[#FFB800] focus:border-[#FFB800] rounded-xl transition-all",
+    "button_primary": "bg-[#FFB800] hover:bg-[#F5A623] text-black font-semibold rounded-xl transition-all shadow-[0_0_20px_rgba(255,184,0,0.3)] hover:shadow-[0_0_30px_rgba(255,184,0,0.5)]"
+  },
+  "media": {
+    "images": {
+      "hero_fallback_bg": {
+        "url": "https://static.prod-images.emergentagent.com/jobs/c055aed6-3e81-4414-90e3-689bc7541bd5/images/3466e280a6bdc5b9300d7f6533f37a625698100f889d74b4e04ac58b9ffb5dd4.png",
+        "description": "Abstract dark mesh background with gold accents, to be used as an image fallback if 3D canvas is loading or off."
+      },
+      "testimonial_avatars": [
+        "https://images.unsplash.com/photo-1620668233692-c83e9563f337?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTB8MHwxfHNlYXJjaHw0fHxwcm9mZXNzaW9uYWwlMjBhdmF0YXIlMjBwb3J0cmFpdCUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc3OTM4ODI1OXww&ixlib=rb-4.1.0&q=85",
+        "https://images.unsplash.com/photo-1762291629616-3e2c044c79a0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTB8MHwxfHNlYXJjaHwzfHxwcm9mZXNzaW9uYWwlMjBhdmF0YXIlMjBwb3J0cmFpdCUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc3OTM4ODI1OXww&ixlib=rb-4.1.0&q=85",
+        "https://images.unsplash.com/photo-1764545973653-94c40d993495?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTB8MHwxfHNlYXJjaHwyfHxwcm9mZXNzaW9uYWwlMjBhdmF0YXIlMjBwb3J0cmFpdCUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc3OTM4ODI1OXww&ixlib=rb-4.1.0&q=85"
+      ]
+    }
+  },
+  "interactive_and_motion": {
+    "hover_states": "All interactive elements must have smooth transitions (e.g., transition-all duration-300). Buttons scale slightly (hover:scale-[1.02]).",
+    "background_3d": "Use @react-three/fiber and @react-three/drei. Implement a <Canvas> with a dark background (#050505), <Stars> component with fade, and a slow-rotating 3D element (like an Icosahedron or custom mesh with wireframe) in the background. Opacity should be low (e.g., 0.15) to maintain the 'clean and gentle' feel without distracting from the text summarizer."
+  },
+  "components_strategy": {
+    "header": "Crystal glassmorphism sticky header (z-50) with logo, navigation links, and 'Get Pro' CTA.",
+    "hero": "Contains the interactive Text Summarizer tool inside a premium glassmorphism card over the 3D background. The tool must have a textarea, a row of controls (Length: Short/Medium/Long, Style: Bullet/Paragraph), and a Summarize button.",
+    "summarizer_output": "Should display the result clearly with functional buttons (Copy, Download) and stats (Word count, Reading time) styled in a sleek, technical manner.",
+    "features_section": "Bento grid layout highlighting core SaaS features. Each card should have a 1px border, subtle inner glow, and use phosphor or lucide icons.",
+    "pricing_section": "3 tiers (Free, Pro, Enterprise). The 'Pro' tier should be highlighted using the 'Tracing Beam' or glowing border effect with the #FFB800 primary color.",
+    "testimonials": "Grid of reviews using the provided avatar images, dark cards with very subtle typography.",
+    "footer": "Large CTA at the top of the footer, followed by a clean layout with columns for links, dark theme #0A0A0C."
+  },
+  "dependencies_to_install": [
+    "@react-three/fiber",
+    "@react-three/drei",
+    "three",
+    "lucide-react",
+    "framer-motion",
+    "clsx",
+    "tailwind-merge"
+  ],
+  "accessibility_and_testing": {
+    "data_testid": "ALL interactive elements (buttons, inputs, selects, cards) MUST have a `data-testid` attribute. E.g., data-testid='summarize-button'.",
+    "contrast": "Ensure text over the 3D canvas remains readable by applying a radial gradient overlay or keeping the canvas opacity very low."
+  }
+}
