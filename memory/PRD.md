@@ -1,41 +1,41 @@
-# Synapse — Pro Text Summarizer (PRD)
+# Textly — Free AI Text Summarizer (PRD)
 
 ## Original Problem Statement
-TOPIC - "TEXT SUMMARIZER". Professional website with proper customisations. Dark theme, clean and gentle, with a gaming background. 3D in the background. Must be very professional (intended to be sold).
+A professional, dark-themed, gaming-3D text summarizer (originally branded Synapse). User revamp: rename to **Textly**, remove pricing/reviews, make it 100% free, add URL + File input modes, replace short/medium/long with `>100/>200/>300/>400` word ranges, add **Tone** selector (Professional / Casual / Academic / Simple / Persuasive), hide "Made with Emergent" badge, deliver Lab Report PDF + PPTX (10–12 pages).
 
 ## Vision
-A premium, SaaS-ready AI text summarizer with a dark gaming aesthetic, immersive 3D background, and acquisition-grade landing-page polish.
+A free, polished, no-signup AI summarization tool that gives professionals fine-grained control over length, style and tone of every output.
 
 ## Tech Stack
-- **Frontend:** React 19 + Tailwind + Shadcn UI + vanilla Three.js (gaming wireframe scene)
-- **Backend:** FastAPI + Motor (MongoDB)
-- **AI:** Claude Sonnet 4.5 via Emergent Universal LLM Key (emergentintegrations)
+- **Frontend:** React 19 + Tailwind + Shadcn UI + vanilla Three.js
+- **Backend:** FastAPI + Motor (MongoDB) + pypdf + python-docx + BeautifulSoup4
+- **AI:** Anthropic Claude Sonnet 4.5 via Emergent Universal LLM Key
 
-## Personas
-- Knowledge workers, analysts, researchers, legal teams, students.
-- Indie buyers/operators evaluating to acquire the site.
+## What's Implemented (May 2026 — Iteration 2)
+- Brand-wide rename Synapse → **Textly** (header, footer, copy, page title)
+- Removed Pricing and Testimonials sections
+- Hidden "Made with Emergent" badge
+- **Three input modes:** Text · URL · File (PDF / DOCX / TXT, no size limit)
+- **Length:** `>100, >200, >300, >400` word minimums
+- **Style:** Paragraph / Bullets / Key Takeaways
+- **Tone:** Professional / Casual / Academic / Simple / Persuasive
+- Vanilla Three.js premium backdrop (icosahedron + ring + starfield + pointer parallax)
+- Stats panel (source words, summary words, reading time, compression %)
+- Copy to clipboard + .txt download
+- Backend endpoints: `GET /api/`, `POST /api/summarize`, `POST /api/summarize-url`, `POST /api/summarize-file`, `GET /api/stats`
+- Testing: 9/9 backend tests passing (live LLM)
 
-## Core Features (Implemented — May 2026)
-- 3D vanilla Three.js gaming background (amber icosahedron + cyan torus + starfield).
-- Hero with animated headline.
-- Summarizer tool: length (short/medium/long) × style (paragraph/bullets/takeaways).
-- Live word/char/reading-time stats, copy + download summary, sample-text loader.
-- Features bento grid, 3-tier pricing (Free/Pro/Enterprise w/ animated tracing border), testimonials, big CTA footer.
-- Sonner toast notifications.
-- Sticky glassmorphism header with mobile menu.
-
-## Backend Endpoints
-- `GET /api/` — health
-- `POST /api/summarize` — body `{text, length, style}` → returns summary + stats
-- `GET /api/stats` — total summaries count
+## Deliverables (files only, not hosted)
+- `/app/deliverables/Textly_Lab_Report.pdf` — 11-page lab report
+- `/app/deliverables/Textly_Presentation.pptx` — 12-slide PowerPoint
 
 ## Backlog (P1)
-- User accounts + summary history
-- Stripe billing for Pro/Enterprise plans
-- URL ingestion (paste a link → fetch + summarize)
-- PDF / DOCX upload
+- Server-side file-size cap & per-IP rate limiting (public + free)
+- Optional user accounts with summary history
+- Cross-lingual summarization (input EN → output FR etc.)
+- Browser extension to summarize the current tab
 
 ## Backlog (P2)
-- Multi-language UI
-- Browser extension
-- Team workspaces
+- Inline source citations
+- Async batch summarization for very large corpora
+- Folders / tagging for saved summaries
